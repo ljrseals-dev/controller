@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Illustrative CRYENGINE-style example only.
+  Verify action-map schema, profile location, and PS3 key names against the
+  exact CRYENGINE version in use before copying into a game project.
+-->
+<profile version="22">
+  <actionmap name="default" version="22">
+    <action name="insert_coin" onPress="1" noModifiers="1"
+            keyboard="5" ps3pad="pad_start" />
+    <action name="insert_coin_alt" onPress="1" noModifiers="1"
+            keyboard="6" ps3pad="pad_cross" />
+  </actionmap>
+</profile>
