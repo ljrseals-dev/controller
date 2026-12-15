@@ -1,9 +1,12 @@
 ; Godot 4 project settings for the arcade credit integration.
-; Keep these actions keyboard-only when the Python bridge is handling the gamepad.
+; Keyboard fallback actions only: the Python bridge owns the physical gamepad.
 config_version=5
 
 [application]
 config/name="Controller Credit Integration"
+
+[autoload]
+CreditBridge="*res://CreditBridgeListener.gd"
 
 [input]
 insert_coin={
