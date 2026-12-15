@@ -1,74 +1,68 @@
 # Controller Input Integration
 
-Software-only starter kit for PS3-compatible gamepads and arcade credit inputs.
+Software starter kit for PS3-compatible gamepads and arcade credit inputs, with a shared Python bridge and separate CRYENGINE/Godot adapters.
 
-## Scope and status
+## Components
 
-This repository provides a configurable SDL/Pygame input bridge, a local TCP telemetry service, example mappings, and a verification checklist. It does not modify hardware and does not claim compatibility with a particular game engine until tested against that engine's actual input API.
+- `bridge/input_bridge.py` — 100 Hz Pygame polling, rising-edge detection, 20 ms minimum hold, 250 ms global cooldown, rejection tracking, atomic JSON state.
+- `telemetry/telnet_telemetry.py` — read-only plain-TCP telemetry, loopback-only by default.
+- `config/DefaultProfile.xml` — illustrative CRYENGINE action-map example; validate against the exact engine version.
+- `config/sdl_ps3_mapping.txt` — SDL mapping example; replace the sample GUID and verify all physical bindings.
+- `godot/CreditBridgeListener.gd` — Godot 4 bridge listener with credit-delta signals and local InputMap fallback.
+- `godot/ArcadeGameController.gd` — credit HUD, start action, credit consumption, and gameplay activation.
+- `godot/project.godot` — keyboard action defaults for Godot 4.
+- `tests/test_input_bridge.py` — hardware-independent debounce tests.
 
-The CRYENGINE XML is an illustrative adapter example, not a verified patch for every CRYENGINE version. Confirm the exact action-map schema and key names for the target engine/version before deploying it. Likewise, the SDL GUID and button indices in the example mapping are placeholders: obtain the real GUID and verify button indices on the target controller.
+## Requirements and run
 
-## Layout
-
-- `config/DefaultProfile.xml` — illustrative CRYENGINE-style action bindings.
-- `config/sdl_ps3_mapping.txt` — SDL game-controller mapping example.
-- `bridge/input_bridge.py` — polls a selected Pygame joystick and writes atomic JSON state.
-- `telemetry/telnet_telemetry.py` — broadcasts state over a loopback-only TCP stream.
-- `docs/verification_checklist.md` — hardware-free software verification steps.
-
-## Requirements
-
-- Python 3.10+
-- Pygame 2.x for controller polling
-
-Install Pygame in a virtual environment:
+Python 3.10+ and Pygame 2.x:
 
 ```sh
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install pygame
-```
-
-## Run
-
-Terminal 1:
-
-```sh
 python bridge/input_bridge.py
 ```
 
-Terminal 2:
+In a second terminal:
 
 ```sh
 python telemetry/telnet_telemetry.py
-```
-
-Terminal 3:
-
-```sh
 telnet 127.0.0.1 2323
 ```
 
-The telemetry listener binds to `127.0.0.1` by default. It is an unauthenticated plain-text TCP stream, not a secure remote management channel and not a full Telnet protocol implementation. Do not expose it to an untrusted network. For remote access, use an authenticated encrypted tunnel and change the bind address deliberately.
+Run software tests:
 
-## Configure button indices
+```sh
+python -m unittest discover -s tests -v
+python -m compileall -q bridge telemetry tests
+```
 
-Pygame's joystick button indices are device/driver-specific and are not guaranteed to match SDL Gamepad semantic names. Set the indices after inspecting the actual device:
+## Godot 4 setup
+
+1. Copy the `godot/` directory into a Godot 4 project (or use its project settings as a reference).
+2. Add `CreditBridgeListener.gd` as an Autoload named `CreditBridgeListener`, or attach it to a scene node.
+3. Attach `ArcadeGameController.gd` to the HUD/root Control.
+4. Assign the credit label, optional status label, and optional gameplay node in the Inspector.
+5. Keep `insert_coin` and `insert_coin_alt` keyboard actions as configured when the Python bridge owns the physical gamepad. Do not bind the same gamepad button in both paths or one press may be counted twice.
+6. Set the bridge file path to match `CONTROLLER_STATE_FILE` if using a non-default path.
+
+The listener establishes an initial bridge-credit baseline without replaying historical credits. It emits once for each newly observed credit in the cumulative bridge counter. A bridge counter reset is treated as a new baseline; already-spent game credits are not subtracted.
+
+## Input calibration
+
+Pygame joystick indices are device/driver-specific. Set them after inspecting the actual controller:
 
 ```sh
 CREDIT_START_BUTTON=9 CREDIT_CROSS_BUTTON=0 python bridge/input_bridge.py
 ```
 
-If either action is not used, set its index to an empty string. The bridge reports the selected device and configured indices at startup.
+The sample SDL GUID and mappings are placeholders, not verified hardware facts. CRYENGINE XML is illustrative and must be checked against the exact engine build and platform input names.
 
-## Engine integration
+## Telemetry security
 
-The bridge reports rising-edge events and a cumulative credit count. Your engine adapter must consume the state/event interface and trigger its own credit action. The bridge does not inject actions into an engine by itself.
+The telemetry service is unauthenticated plain TCP, not a secure remote management protocol. It binds to `127.0.0.1` by default. Do not expose it to untrusted networks; use an authenticated encrypted tunnel for remote access.
 
-## Safety and limitations
+## Verification status
 
-- No hardware modification is required or performed.
-- No controller button layout is assumed universal.
-- No remote listener is enabled by default.
-- State files are written atomically under the system temporary directory.
-- This is an integration starter, not a tested engine plugin. Run the checklist on the target OS, controller, SDL version, and engine before relying on it.
+The included tests exercise debounce logic without physical hardware. They do not prove controller compatibility, Godot runtime behavior, CRYENGINE compatibility, or live network behavior. Record actual engine/OS/controller versions and test logs before accepting the integration.
