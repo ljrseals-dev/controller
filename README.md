@@ -10,7 +10,7 @@ Software starter kit for PS3-compatible gamepads and arcade credit inputs, with 
 - `config/sdl_ps3_mapping.txt` — SDL mapping example; replace the sample GUID and verify all physical bindings.
 - `godot/CreditBridgeListener.gd` — Godot 4 bridge listener with credit-delta signals and local InputMap fallback.
 - `godot/ArcadeGameController.gd` — credit HUD, start action, credit consumption, and gameplay activation.
-- `godot/project.godot` — keyboard action defaults for Godot 4.
+- `godot/project.godot` — Godot 4 project settings and `CreditBridge` Autoload.
 - `tests/test_input_bridge.py` — hardware-independent debounce tests.
 
 ## Requirements and run
@@ -40,12 +40,12 @@ python -m compileall -q bridge telemetry tests
 
 ## Godot 4 setup
 
-1. Copy the `godot/` directory into a Godot 4 project (or use its project settings as a reference).
-2. Add `CreditBridgeListener.gd` as an Autoload named `CreditBridgeListener`, or attach it to a scene node.
+1. Open the `godot/` directory as a Godot 4 project (or copy its scripts/settings into your existing project).
+2. The sample `project.godot` registers `CreditBridgeListener.gd` as an Autoload named `CreditBridge`. The Autoload name deliberately differs from the script's `class_name`.
 3. Attach `ArcadeGameController.gd` to the HUD/root Control.
 4. Assign the credit label, optional status label, and optional gameplay node in the Inspector.
 5. Keep `insert_coin` and `insert_coin_alt` keyboard actions as configured when the Python bridge owns the physical gamepad. Do not bind the same gamepad button in both paths or one press may be counted twice.
-6. Set the bridge file path to match `CONTROLLER_STATE_FILE` if using a non-default path.
+6. Set the listener's file path to match `CONTROLLER_STATE_FILE` if using a non-default path.
 
 The listener establishes an initial bridge-credit baseline without replaying historical credits. It emits once for each newly observed credit in the cumulative bridge counter. A bridge counter reset is treated as a new baseline; already-spent game credits are not subtracted.
 
