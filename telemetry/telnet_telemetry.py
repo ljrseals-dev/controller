@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
-"""Broadcast controller JSON state as plain-text frames over local TCP.
-
-This is a simple TCP telemetry stream that ordinary terminal/Telnet clients can
-read; it does not implement Telnet option negotiation or authentication.
-It binds to loopback by default to avoid exposing an unauthenticated service.
-"""
+"""Read-only plain-TCP telemetry for the controller input bridge."""
 
 from __future__ import annotations
 
@@ -19,7 +14,7 @@ from typing import Any
 STATE_FILE = Path(os.environ.get("CONTROLLER_STATE_FILE", "/tmp/ps3_credit_state.json"))
 HOST = os.environ.get("TELEMETRY_HOST", "127.0.0.1")
 PORT = int(os.environ.get("TELEMETRY_PORT", "2323"))
-INTERVAL_SEC = float(os.environ.get("TELEMETRY_INTERVAL", "2.0"))
+INTERVAL_SEC = float(os.environ.get("TELEMETRY_INTERVAL", "1.0"))
 
 
 def load_state() -> dict[str, Any]:
@@ -28,39 +23,66 @@ def load_state() -> dict[str, Any]:
             value = json.load(handle)
         return value if isinstance(value, dict) else {}
     except (OSError, json.JSONDecodeError):
-        return {"connected": False, "credits": 0, "buttons": {}}
+        return {}
 
 
 def render_report(state: dict[str, Any]) -> str:
     lines = [
-        "=" * 50,
-        "CONTROLLER + ARCADE CREDIT TELEMETRY",
-        "=" * 50,
-        f"Controller Connected : {bool(state.get('connected', False))}",
-        f"Device               : {state.get('device') or '(none)'}",
-        f"Total Credits        : {int(state.get('credits', 0))}",
-        "-" * 50,
+        "=" * 54,
+        "PS3 CONTROLLER + ARCADE CREDIT TELEMETRY",
+        "=" * 54,
+        f"Controller Connected   : {bool(state.get('connected', False))}",
+        f"Device                 : {state.get('device') or '(none)'}",
+        f"Total Credits          : {int(state.get('credits', 0))}",
+        f"Rejected Bounces       : {int(state.get('rejected_bounces', 0))}",
+        f"Debounce Window        : {int(state.get('debounce_ms', 250))} ms",
+        f"Minimum Hold           : {int(state.get('min_hold_ms', 20))} ms",
+        f"Cooldown Remaining     : {int(state.get('cooldown_remaining_ms', 0))} ms",
+        f"Last Credit Source     : {state.get('last_credit_source', 'none')}",
+        f"Last Credit At         : {state.get('last_credit_at', 'never')}",
+        "-" * 54,
         "Button States:",
     ]
     buttons = state.get("buttons") or {}
-    if not buttons:
-        lines.append("  (no button data)")
+    if buttons:
+        lines.extend(
+            f"  {str(name):24s} : {'PRESSED' if pressed else 'released'}"
+            for name, pressed in buttons.items()
+        )
     else:
-        for name, value in buttons.items():
-            lines.append(f"  {str(name):20s} : {'PRESSED' if value else 'released'}")
+        lines.append("  (no button data)")
     events = state.get("credit_events") or []
     if events:
-        lines.append("Credit Events        : " + ", ".join(map(str, events)))
-    lines.extend(["-" * 50, f"Updated              : {time.strftime('%H:%M:%S')}", ""])
+        lines.append("Credit Events          : " + ", ".join(map(str, events)))
+    lines.extend(["-" * 54, f"Broadcast Time         : {time.strftime('%H:%M:%S')}", ""])
     return "\r\n".join(lines) + "\r\n"
 
 
 class TelemetryServer:
-    def __init__(self, host: str, port: int) -> None:
+    def __init__(self, host: str = HOST, port: int = PORT) -> None:
         self.host = host
         self.port = port
         self.clients: set[socket.socket] = set()
         self.lock = threading.Lock()
+
+    def _client_loop(self, conn: socket.socket, address: Any) -> None:
+        with self.lock:
+            self.clients.add(conn)
+        try:
+            conn.sendall(b"Connected to local read-only controller telemetry.\r\n")
+            while conn.recv(1024):
+                # Ignore client input; recv detects peer disconnects.
+                pass
+        except OSError:
+            pass
+        finally:
+            with self.lock:
+                self.clients.discard(conn)
+            try:
+                conn.close()
+            except OSError:
+                pass
+            print(f"[TELNET] Client disconnected: {address}")
 
     def broadcast(self, message: str) -> None:
         encoded = message.encode("utf-8", errors="replace")
@@ -86,21 +108,18 @@ class TelemetryServer:
             print(f"[TELNET] Plain TCP telemetry listening on {self.host}:{self.port}")
             while True:
                 conn, address = server.accept()
-                print(f"[TELNET] Client connected: {address}")
-                with self.lock:
-                    self.clients.add(conn)
-
-    def run_broadcast_loop(self) -> None:
-        while True:
-            self.broadcast(render_report(load_state()))
-            time.sleep(INTERVAL_SEC)
+                threading.Thread(target=self._client_loop, args=(conn, address),
+                                 daemon=True).start()
 
 
 def main() -> None:
-    server = TelemetryServer(HOST, PORT)
+    server = TelemetryServer()
     threading.Thread(target=server.serve_forever, daemon=True).start()
+    print(f"[TELEMETRY] Broadcasting every {INTERVAL_SEC}s from {STATE_FILE}")
     try:
-        server.run_broadcast_loop()
+        while True:
+            server.broadcast(render_report(load_state()))
+            time.sleep(INTERVAL_SEC)
     except KeyboardInterrupt:
         print("\n[TELNET] Stopping.")
 
