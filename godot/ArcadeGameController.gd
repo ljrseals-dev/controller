@@ -17,6 +17,8 @@ var _standalone_credits: int = 0
 
 func _ready() -> void:
     if credit_listener == null:
+        credit_listener = get_node_or_null("/root/CreditBridge") as CreditBridgeListener
+    if credit_listener == null:
         credit_listener = get_node_or_null("/root/CreditBridgeListener") as CreditBridgeListener
     if credit_listener == null:
         credit_listener = get_node_or_null("CreditBridgeListener") as CreditBridgeListener
