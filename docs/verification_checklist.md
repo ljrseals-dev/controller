@@ -1,47 +1,56 @@
 # Verification Checklist
 
-## Environment and device discovery
+## Software tests
+
+- [ ] `python -m compileall -q bridge telemetry tests`
+- [ ] `python -m unittest discover -s tests -v`
+- [ ] Confirm bridge writes JSON atomically.
+- [ ] Confirm telemetry binds to loopback by default.
+
+## Controller calibration
 
 - [ ] Record OS, Python, Pygame, and SDL versions.
-- [ ] Connect the controller over its existing supported USB/Bluetooth interface.
-- [ ] Confirm Pygame reports the expected device name and button count.
-- [ ] Determine actual physical button indices; do not assume the sample indices apply.
-- [ ] Set `CREDIT_START_BUTTON` and `CREDIT_CROSS_BUTTON` accordingly.
+- [ ] Confirm the controller name and actual button count.
+- [ ] Verify physical START/CROSS button indices; do not assume sample indices are correct.
+- [ ] Set `CREDIT_START_BUTTON` and `CREDIT_CROSS_BUTTON`.
+- [ ] Verify one credit per qualified press and no repeat while held.
+- [ ] Verify sub-20 ms glitches are ignored.
+- [ ] Verify the global 250 ms cooldown and rejected-bounce counter.
+- [ ] Verify disconnect/reconnect behavior.
 
-## Input bridge
+## Godot 4
 
-- [ ] Start `python bridge/input_bridge.py`.
-- [ ] Confirm the state file is created at `/tmp/ps3_credit_state.json` (or configured path).
-- [ ] Confirm `connected` becomes true and the device name is populated.
-- [ ] Press and hold each configured credit button; each press produces exactly one rising-edge event.
-- [ ] Release and press again; the count increments once more.
-- [ ] Disconnect/reconnect the controller and verify connection state recovers.
+- [ ] Import the `godot/` project settings into the target project.
+- [ ] Register `CreditBridgeListener.gd` as an Autoload named `CreditBridgeListener`, or attach it to a scene.
+- [ ] Attach `ArcadeGameController.gd` and assign Label/gameplay references.
+- [ ] Verify initial bridge credits establish a baseline without emitting historical credits.
+- [ ] Verify each new bridge credit emits `credit_inserted` once.
+- [ ] Verify keyboard fallback actions work when the bridge is offline.
+- [ ] Do not bind the same physical gamepad button in Godot and Python simultaneously.
+- [ ] Verify start denies insufficient credits, consumes the configured amount, and toggles gameplay.
+- [ ] Run Godot headless/editor validation on the target Godot 4 release.
+
+## CRYENGINE
+
+- [ ] Validate the XML profile schema and action names against the exact CRYENGINE version.
+- [ ] Confirm platform-specific PS3 input names on the target build.
+- [ ] Verify each action in-engine with controller logs.
 
 ## Telemetry
 
-- [ ] Start `python telemetry/telnet_telemetry.py` in a second terminal.
-- [ ] Connect with `telnet 127.0.0.1 2323` or `nc 127.0.0.1 2323`.
-- [ ] Confirm state frames arrive at the configured interval.
-- [ ] Press a credit button and confirm the button state and credit count update.
-- [ ] Confirm the listener is bound to loopback by default.
-
-## Engine adapter
-
-- [ ] Verify the exact target engine version's input API and action-map schema.
-- [ ] Verify controller semantic mapping against the physical device.
-- [ ] Bind the engine's credit action to the selected input event.
-- [ ] Confirm engine logs show one credit action per rising edge.
-- [ ] Record exact engine version, configuration path, test result, and log evidence.
+- [ ] Connect using `telnet 127.0.0.1 2323` or `nc 127.0.0.1 2323`.
+- [ ] Confirm credits, rejected bounces, cooldown, and button states update.
+- [ ] Do not expose unauthenticated plain TCP telemetry to untrusted networks.
 
 ## Acceptance record
 
-- OS / version:
-- Controller model / connection:
-- Pygame / SDL versions:
-- Engine / version:
+- OS/version:
+- Python/Pygame/SDL versions:
+- Controller model/connection:
 - Verified button indices:
-- Telemetry test result:
-- Engine action test result:
-- Evidence / log location:
+- Godot version and result:
+- CRYENGINE version and result:
+- Telemetry result:
+- Test command output / log location:
 
-**Status:** This checklist is a test plan. No hardware, engine, or runtime test is claimed by this repository change.
+**Status:** This is a verification plan. No physical controller or engine runtime acceptance is claimed by these source files.
