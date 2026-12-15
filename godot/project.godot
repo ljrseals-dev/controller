@@ -1,0 +1,20 @@
+; Godot 4 project settings for the arcade credit integration.
+; Keep these actions keyboard-only when the Python bridge is handling the gamepad.
+config_version=5
+
+[application]
+config/name="Controller Credit Integration"
+
+[input]
+insert_coin={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"physical_keycode":53)]
+}
+insert_coin_alt={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"physical_keycode":54)]
+}
+start_player_1={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"physical_keycode":49)]
+}
